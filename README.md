@@ -1,4 +1,4 @@
-# Pi Roam Session Breakdown
+# Session Breakdown
 
 See which days used the most tokens in **[Pi Roam](https://pi.dev/roam)** and which models did the work. Open the command palette with <kbd>⌘</kbd> + <kbd>K</kbd> and select **Session Breakdown**.
 

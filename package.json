@@ -8,6 +8,7 @@
     "@earendil-works/pi-roam": "^1.10.0"
   },
   "scripts": {
+    "check": "pi-roam plugin check .",
     "test": "node --import @earendil-works/pi-roam/v1/testing/register --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
