@@ -1,6 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import {
@@ -13,8 +15,20 @@ import { Dashboard } from "../contract.ts";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { fixture } from "./fixture.ts";
-test("Person-scoped session visibility with a shared warm cache", async () => {
-  const root = join(import.meta.dirname, "..");
+test("Person-scoped session visibility with a shared warm cache", async (tctx) => {
+  // The installed runtime's built-in plugins live in node_modules. Pi Roam
+  // rejects nested plugins, so load just our plugin files outside the checkout.
+  const source = join(import.meta.dirname, "..");
+  const root = mkdtempSync(join(tmpdir(), "session-breakdown-"));
+  tctx.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const file of readdirSync(source, { withFileTypes: true })) {
+    if (
+      file.isFile() &&
+      /\.(tsx?|js|json)$/.test(file.name) &&
+      file.name !== "package-lock.json"
+    )
+      copyFileSync(join(source, file.name), join(root, file.name));
+  }
   const t = await testServer({ plugins: [root] }, ctx);
   try {
     const by = await owner(t, ctx);

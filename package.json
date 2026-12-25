@@ -8,15 +8,23 @@
     "@earendil-works/pi-roam": "^1.10.0"
   },
   "scripts": {
-    "test": "node --import @earendil-works/pi-roam/v1/testing/register --test test/*.test.ts"
+    "test": "node --import @earendil-works/pi-roam/v1/testing/register --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@earendil-works/pi-roam": "1.10.0",
-    "typescript": "5.9.3",
+    "@earendil-works/pi-roam": "1.11.0",
     "@types/node": "^24",
-    "@types/react": "^19"
+    "@types/react": "^19",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "typescript": "5.9.3"
   },
   "exports": {
     "./contract": "./contract.ts"
+  },
+  "overrides": {
+    "@earendil-works/pi-roam": {
+      "semver": "7.8.6"
+    }
   }
 }
