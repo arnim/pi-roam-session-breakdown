@@ -4,7 +4,7 @@ Pi Roam's public plugin APIs handle the command, sign-in identity, permissions, 
 
 ## Boundary
 
-- `storage.ts`: discovers `workers/<session UUID>/store.sqlite` under the runtime data directory. Returns lazy readers. Checks database/WAL signatures, opens read-only SQLite snapshots and caches only normalized results.
+- `storage.ts`: discovers `workers/<session UUID>/store.sqlite` under the runtime data directory. Returns lazy readers. Checks database/WAL signatures, opens read-only SQLite snapshots and caches only normalized results. Each discovery prunes entries for worker directories that disappeared. Cache memory scales with the replies in previously read, still-discovered stores.
 - `server.ts`: asks Pi Roam for the requesting person's read permission and live location **before** invoking a reader, even when the data is cached. No SQL or filesystem layout here.
 - `durable-v3.ts`: owns table names, required columns, JSON decoding and validation. The suffix denotes **Chord schema 3**, not a Pi Roam release. Tested with Pi Roam 1.10.0. Requires version 1 Durable entry/conversation records, single-message `pi.assistant` entries and version 1 `pi.usage` documents with a single base revision per conversation. No inherited context traversal or transcript export.
 - `usage.ts`: reconciles normalized counters by conversation and provider/model independently of SQLite. The dashboard receives only the fields in `contract.ts`.
