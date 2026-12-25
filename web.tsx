@@ -2,6 +2,7 @@ import {
   defineFacet,
   Translations,
   withAbortSignal,
+  type SessionId,
 } from "@earendil-works/pi-roam/v1";
 import {
   command,
@@ -13,9 +14,11 @@ import {
   ChatBubbleIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Dashboard, messages } from "./contract.ts";
+import type { DashboardState } from "./analytics.ts";
+import { Dashboard, messages, type Snapshot } from "./contract.ts";
 import { breakdown } from "./plugin.ts";
-import { mount } from "./dashboard.js";
+import { mount } from "./dashboard.ts";
+
 const action = {
   id: breakdown.id("open"),
   title: messages.message("title"),
@@ -23,20 +26,47 @@ const action = {
 };
 const params = {},
   noRead = [] as const;
+
+const fallbackButtonStyle = {
+  background: "transparent",
+  color: "#eef4f3",
+  font: "inherit",
+  border: "1px solid #314045",
+  borderRadius: 8,
+  padding: "6px 11px",
+  cursor: "pointer",
+} as const;
+
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
   command(self, action);
   pageHold(self, Launcher);
 });
+
 function Launcher() {
-  const [open, setOpen] = useState(false),
-    state = useRef({});
+  const [open, setOpen] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  const state = useRef<DashboardState>({});
   useCommand(action, () => setOpen(true));
   return open ? (
-    <Panel state={state.current} close={() => setOpen(false)} />
+    <Panel
+      key={generation}
+      state={state.current}
+      reopen={() => setGeneration((g) => g + 1)}
+      close={() => setOpen(false)}
+    />
   ) : null;
 }
-function Panel({ close, state }: { close: () => void; state: object }) {
+
+function Panel({
+  close,
+  reopen,
+  state,
+}: {
+  close: () => void;
+  reopen: () => void;
+  state: DashboardState;
+}) {
   const links = useLinks();
   const hold = useHeld(Dashboard, params, noRead);
   const held = hold.kind === "ready" ? hold.held : undefined;
@@ -44,50 +74,71 @@ function Panel({ close, state }: { close: () => void; state: object }) {
   const { overlap } = useAction(held);
   const run = useEffectEvent(overlap);
   const dialog = useRef<HTMLDialogElement>(null),
-    node = useRef<HTMLDivElement>(null);
+    node = useRef<HTMLDivElement>(null),
+    dispose = useRef<(() => void) | null>(null);
   const [attempt, retry] = useState(0),
-    [failed, fail] = useState(false),
+    [failure, setFailure] = useState<string | null>(null),
     [busy, setBusy] = useState(true);
-  const refresh = () => retry((x) => x + 1);
+
+  const holdFailed = !["loading", "ready"].includes(hold.kind);
+  const refresh = () => {
+    if (holdFailed || !load) reopen();
+    else retry((x) => x + 1);
+  };
+
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    return () => el.close();
+    return () => {
+      dispose.current?.();
+      dispose.current = null;
+      el.close();
+    };
   }, []);
-  const show = useEffectEvent((data: import("./contract.ts").Snapshot) => {
+
+  const show = useEffectEvent((data: Snapshot) => {
     const el = node.current!;
-    mount(
+    dispose.current?.();
+    dispose.current = mount(
       el.shadowRoot ?? el.attachShadow({ mode: "open" }),
       data,
-      (workspace: import("@earendil-works/pi-roam/v1").SessionId) =>
-        links.open({ kind: "workspace", workspace }),
+      (workspace: SessionId) => links.open({ kind: "workspace", workspace }),
       state,
       refresh,
       close,
+      dialog.current,
     );
   });
+
   useEffect(() => {
     if (!load) return;
     const abort = new AbortController();
-    fail(false);
+    setFailure(null);
     setBusy(true);
-    void run((ctx) => load({}, withAbortSignal(abort.signal, ctx)))
-      .then((answer) => {
+    void run((ctx) => load({}, withAbortSignal(abort.signal, ctx))).then(
+      (answer) => {
         if (abort.signal.aborted) return;
-        if (answer.kind === "done") show(answer.value);
-        else fail(true);
-        setBusy(false);
-      })
-      .catch((e) => {
-        if (!abort.signal.aborted) {
-          console.error("Session Breakdown failed", e);
-          fail(true);
-          setBusy(false);
+        if (answer.kind === "done") {
+          try {
+            show(answer.value);
+          } catch (e) {
+            console.error("Session Breakdown render failed", e);
+            setFailure("Unable to render session usage.");
+          }
+        } else {
+          console.error("Session Breakdown failed", answer.error);
+          setFailure(answer.error || "Unable to read session usage.");
         }
-      });
+        setBusy(false);
+      },
+    );
     return () => abort.abort();
   }, [attempt, load]);
-  const error = failed || !["loading", "ready"].includes(hold.kind);
+
+  const errorMessage =
+    failure ?? (holdFailed ? "Unable to connect to Session Breakdown." : null);
+  const waiting = busy || errorMessage !== null || !load;
+
   return (
     <dialog
       ref={dialog}
@@ -103,16 +154,32 @@ function Panel({ close, state }: { close: () => void; state: object }) {
         border: "1px solid #314045",
         borderRadius: 16,
         overflow: "auto",
+        colorScheme: "dark",
       }}
     >
-      {(busy || error || !load) && (
-        <div style={{ padding: 24 }}>
-          {error ? "Unable to read session usage." : "Reading local sessions…"}{" "}
-          {error && <button onClick={refresh}>Retry</button>}{" "}
-          <button onClick={close}>Close</button>
+      {waiting && (
+        <div
+          style={{
+            padding: 24,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+            font: "14px/1.5 system-ui",
+          }}
+        >
+          <span>{errorMessage ?? "Reading local sessions…"}</span>
+          {errorMessage !== null && (
+            <button style={fallbackButtonStyle} onClick={refresh}>
+              Retry
+            </button>
+          )}
+          <button style={fallbackButtonStyle} onClick={close}>
+            Close
+          </button>
         </div>
       )}
-      <div ref={node} hidden={busy || error || !load} />
+      <div ref={node} hidden={waiting} />
     </dialog>
   );
 }

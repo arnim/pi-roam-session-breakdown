@@ -1,5 +1,4 @@
 {
   "extends": "@earendil-works/pi-roam/tsconfig.plugin.json",
-  "compilerOptions": { "allowJs": true, "checkJs": false },
   "include": ["*.ts", "*.tsx", "test/*.ts"]
 }

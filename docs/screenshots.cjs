@@ -87,11 +87,20 @@ function demo() {
       });
     }
   }
-  return { sessions, failed: 0, unsupported: 0, differences: 0, unpriced: 0 };
+  return {
+    sessions,
+    failed: 0,
+    unsupported: 0,
+    differences: 0,
+    toolCost: 0,
+    backgroundCost: 0,
+    backgroundTokens: 0,
+    unpriced: 0,
+  };
 }
 async function capture() {
   const code = buildSync({
-    entryPoints: [join(__dirname, "..", "dashboard.js")],
+    entryPoints: [join(__dirname, "..", "dashboard.ts")],
     bundle: true,
     format: "iife",
     globalName: "ui",
