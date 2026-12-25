@@ -17,16 +17,20 @@ export function localStores() {
       if (e.code === "ENOENT") return [];
       throw e;
     });
-    return dirs
+    const paths = new Set<string>();
+    const sources = dirs
       .filter(
         (d) =>
           d.isDirectory() &&
           /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(d.name),
       )
-      .map((d) => ({
-        session: d.name as SessionId,
-        read: () => load(join(root, d.name, "store.sqlite")),
-      }));
+      .map((d) => {
+        const path = join(root, d.name, "store.sqlite");
+        paths.add(path);
+        return { session: d.name as SessionId, read: () => load(path) };
+      });
+    load.prune(paths);
+    return sources;
   };
 }
 function signature(path: string) {
@@ -41,7 +45,12 @@ function signature(path: string) {
 }
 export function reader() {
   const cache = new Map<string, { stamp: string; value: SessionUsage }>();
-  return (path: string) => {
+  // Every refresh scans the same stores. A fixed-size FIFO would evict
+  // the next store in the scan, turning the entire pass into cache misses.
+  load.prune = (paths: ReadonlySet<string>) => {
+    for (const path of cache.keys()) if (!paths.has(path)) cache.delete(path);
+  };
+  function load(path: string) {
     const stamp = signature(path),
       old = cache.get(path);
     if (old && old.stamp === stamp) return old.value;
@@ -50,12 +59,12 @@ export function reader() {
       db.exec("PRAGMA query_only=ON; BEGIN");
       const value = readDurableV3(db);
       if (signature(path) === stamp) {
-        if (cache.size >= 512) cache.delete(cache.keys().next().value!);
         cache.set(path, { stamp, value });
       }
       return value;
     } finally {
       db.close();
     }
-  };
+  }
+  return load;
 }
