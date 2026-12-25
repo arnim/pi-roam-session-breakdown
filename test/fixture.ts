@@ -1,0 +1,53 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+export function fixture(folder: string) {
+  mkdirSync(folder, { recursive: true });
+  const path = join(folder, "store.sqlite");
+  const db = new DatabaseSync(path);
+  db.exec(`create table "pi.harness.durable:entries" (conversation_id integer,record text);
+ create table "pi.harness.durable:conversations" (id integer,owner_conversation_id integer);
+ create table chord_documents(id integer,namespace text,kind text,retired_at integer);
+ create table chord_revisions(document_id integer,kind text,content text);
+ insert into "pi.harness.durable:conversations" values(1,0),(2,1);
+ insert into "pi.harness.durable:entries" values(1,'{"kind":"pi.tool-result"}');`);
+  for (const id of [1, 2]) {
+    const provider = id === 1 ? "first" : "second",
+      usage = {
+        input: 12,
+        output: 7,
+        reasoning: 2,
+        cacheRead: 5,
+        cacheWrite: 1,
+        totalTokens: 25,
+        cost: { total: 0.001 },
+      };
+    const record = {
+      kind: "pi.assistant",
+      model: [
+        {
+          role: "assistant",
+          content: "private message",
+          provider,
+          model: "example",
+          timestamp: Date.now(),
+          usage,
+        },
+      ],
+    };
+    db.prepare('insert into "pi.harness.durable:entries" values(?,?)').run(
+      id,
+      JSON.stringify(record),
+    );
+    db.prepare("insert into chord_documents values(?,?,'pi.usage',NULL)").run(
+      id,
+      `conversation:${id}`,
+    );
+    db.prepare("insert into chord_revisions values(?,'base',?)").run(
+      id,
+      JSON.stringify({ models: { [provider + "/example"]: usage }, tools: {} }),
+    );
+  }
+  db.close();
+  return path;
+}
