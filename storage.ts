@@ -56,7 +56,8 @@ function scan(db: DatabaseSync) {
       agent: parent !== 0,
       input: u.input,
       output: u.output,
-      cache,
+      cacheRead: u.cacheRead,
+      cacheWrite: u.cacheWrite,
       cost: u.cost?.total ?? 0,
     });
     add(actual, `conversation:${cid}/${provider}/${model}`, u);

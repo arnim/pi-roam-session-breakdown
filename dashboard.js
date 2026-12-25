@@ -1,3 +1,4 @@
+import { cacheHitRate } from "./cache.ts";
 import { layout, styles } from "./layout.ts";
 export function mount(root, data, openSession, state, refresh, close) {
   const sheet = new CSSStyleSheet();
@@ -76,7 +77,10 @@ export function mount(root, data, openSession, state, refresh, close) {
     return [
       new Set(a.map((e) => e.id)).size,
       a.length,
-      a.reduce((s, e) => s + e.input + e.output + e.cache, 0),
+      a.reduce(
+        (s, e) => s + e.input + e.output + e.cacheRead + e.cacheWrite,
+        0,
+      ),
       a.reduce((s, e) => s + e.cost, 0),
     ];
   }
@@ -292,8 +296,11 @@ export function mount(root, data, openSession, state, refresh, close) {
     let rows = selected === null ? a : a.filter((e) => day(e.t) === selected),
       ids = [...new Set(rows.map((e) => e.id))],
       s = stats(rows),
-      cache = rows.reduce((t, e) => t + e.cache, 0),
-      input = rows.reduce((t, e) => t + e.input, 0);
+      hitRate = cacheHitRate(rows),
+      cacheLabel =
+        hitRate === undefined
+          ? "Cache hit rate unavailable"
+          : `${Math.round(100 * hitRate)}% cache hit rate`;
     $("title").textContent =
       (selected === null ? "Full range" : fmt(new Date(selected))) +
       " · " +
@@ -301,7 +308,7 @@ export function mount(root, data, openSession, state, refresh, close) {
       " sessions";
     $("clear").hidden = selected === null;
     $("detail").textContent = rows.length
-      ? `${format(s[1], 1)} replies · ${format(s[2], 2)} tokens · ${Math.round((100 * cache) / (cache + input))}% of input cached · ${format(s[3], 3)} estimated`
+      ? `${format(s[1], 1)} replies · ${format(s[2], 2)} tokens · ${cacheLabel} · ${format(s[3], 3)} estimated`
       : "No replies for this selection.";
     let sets = ids
       .map((id) => rows.filter((e) => e.id === id))

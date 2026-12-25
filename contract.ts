@@ -22,7 +22,8 @@ const Reply = obj({
   agent: bool(),
   input: num(),
   output: num(),
-  cache: num(),
+  cacheRead: num(),
+  cacheWrite: num(),
   cost: num(),
 });
 export type Reply = Static<typeof Reply>;
@@ -41,7 +42,7 @@ const Snapshot = obj({
 });
 export type Snapshot = Static<typeof Snapshot>;
 export const Dashboard = breakdown.remote("dashboard", {
-  version: 1,
+  version: 2,
   params: {},
   hostAddress: () => Server(),
   admission: obj({ person: PersonId }),
