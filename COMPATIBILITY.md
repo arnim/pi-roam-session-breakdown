@@ -11,7 +11,7 @@ Pi Roam's public plugin APIs handle the command, sign-in identity, permissions, 
 
 ## Failure policy
 
-An unknown schema, missing required column, unsupported record version, incompatible assistant payload or unsupported ledger encoding skips that store entirely. The warning counts only incompatible stores encountered after authorization. Other read failures are reported separately. An empty installation and a set of unreadable stores produce distinct status messages, not zero totals. A readable store with missing ledger totals, tool-only spend or other numerical discrepancies retains its timestamped assistant data with a reconciliation warning. Counters are never inferred from transcript text.
+An unknown schema, missing required column, unsupported record version, incompatible assistant payload or unsupported ledger encoding skips that store entirely. The warning counts only incompatible stores encountered after authorization. Other read failures are reported separately. An empty installation and a set of unreadable stores produce distinct status messages, not zero totals. A readable store with missing model ledger totals or other model discrepancies retains its timestamped assistant data with a reconciliation warning. Tool costs have no per-reply timestamps and are reported separately as an all-time total, not a model discrepancy. Counters are never inferred from transcript text.
 
 Structural checks cannot detect every semantic change. A moved worker root may look empty, and a renamed message kind may go unrecognized. Do not rely on the absence of warnings alone to certify a new release.
 

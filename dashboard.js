@@ -64,6 +64,15 @@ export function mount(root, data, openSession, state, refresh, close) {
   $("refresh").onclick = refresh;
   $("status").textContent =
     `Local Pi Roam · ${data.sessions.length} readable session${data.sessions.length === 1 ? "" : "s"} · Updated ${new Date().toLocaleTimeString()}`;
+  if (data.toolCost > 0) {
+    const cost = data.toolCost.toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 6,
+    });
+    $("status").textContent +=
+      ` · Tool spend: ${cost} (all time, all readable sessions; excluded from charts and totals)`;
+  }
   $("warnings").textContent = [
     data.unsupported &&
       `${data.unsupported} session(s) excluded: unsupported Pi Roam storage format. Check plugin compatibility before relying on these totals.`,

@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-export function fixture(folder: string) {
+export function fixture(folder: string, withTools = false) {
   mkdirSync(folder, { recursive: true });
   const path = join(folder, "store.sqlite");
   const db = new DatabaseSync(path);
@@ -46,7 +46,10 @@ export function fixture(folder: string) {
     );
     db.prepare("insert into chord_revisions values(?,'base',?,1)").run(
       id,
-      JSON.stringify({ models: { [provider + "/example"]: usage }, tools: {} }),
+      JSON.stringify({
+        models: { [provider + "/example"]: usage },
+        tools: withTools ? { search: usage } : {},
+      }),
     );
   }
   db.close();

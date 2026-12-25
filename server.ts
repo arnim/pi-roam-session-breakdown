@@ -36,6 +36,7 @@ export default defineFacet((host) => {
             failed: 0,
             unsupported: 0,
             differences: 0,
+            toolCost: 0,
             unpriced: 0,
           };
           for (let i = 0; i < sources.length; i += 6) {
@@ -47,6 +48,7 @@ export default defineFacet((host) => {
                   if (!item) return;
                   result.sessions.push(item.session);
                   result.differences += Number(item.different);
+                  result.toolCost += item.toolCost;
                   result.unpriced += item.unpriced;
                 } catch (error) {
                   if (error instanceof UnsupportedStore) result.unsupported++;
@@ -97,7 +99,7 @@ async function permitted(
       const project = location.path.findLast(
         (p) => p.kind === "pi.coding.project",
       );
-      const { replies, different, unpriced } = read();
+      const { replies, different, unpriced, toolCost } = read();
       return {
         session: {
           id: session,
@@ -107,6 +109,7 @@ async function permitted(
           replies,
         },
         different,
+        toolCost,
         unpriced,
       };
     } finally {

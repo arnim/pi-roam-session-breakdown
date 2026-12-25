@@ -1,7 +1,7 @@
 // Private Pi Roam 1.10 layout: Chord schema 3, Durable records and usage documents v1.
 // This is the only module that understands internal table names and JSON shapes.
 import type { DatabaseSync } from "node:sqlite";
-import type { AssistantUsage, Counters, UsageRecord } from "./usage.ts";
+import type { AssistantUsage, Counters, LedgerRow } from "./usage.ts";
 import { reconcile } from "./usage.ts";
 
 export class UnsupportedStore extends Error {}
@@ -119,7 +119,7 @@ function* assistantRows(db: DatabaseSync): Generator<AssistantUsage> {
     };
   }
 }
-function* ledgerRows(db: DatabaseSync): Generator<UsageRecord> {
+function* ledgerRows(db: DatabaseSync): Generator<LedgerRow> {
   const seen = new Set<string>();
   for (const row of db
     .prepare(
@@ -145,10 +145,14 @@ function* ledgerRows(db: DatabaseSync): Generator<UsageRecord> {
       "Unsupported usage ledger",
     );
     for (const [key, value] of Object.entries(ledger.models))
-      yield { bucket: `${ns}/${key}`, counters: decode(value).counters };
-    // Tool usage is ledger-only. Keep it separate so reconciliation flags it.
-    for (const [key, value] of Object.entries(ledger.tools))
-      yield { bucket: `tool:${ns}/${key}`, counters: decode(value).counters };
+      yield {
+        kind: "model",
+        bucket: `${ns}/${key}`,
+        counters: decode(value).counters,
+      };
+    // Tool totals have no timestamped assistant counterpart.
+    for (const value of Object.values(ledger.tools))
+      yield { kind: "tool", cost: decode(value).counters.cost };
   }
 }
 export function readDurableV3(db: DatabaseSync) {
