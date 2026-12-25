@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { cacheHitRate } from "../cache.ts";
-import { reader, UnsupportedStore } from "../storage.ts";
+import { MissingStore, reader, UnsupportedStore } from "../storage.ts";
 import { fixture } from "./fixture.ts";
 test("Committed replies and ledger comparison, no content, cache invalidation", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "usage-test-"));
@@ -96,4 +96,17 @@ test("Tool spend is separate from model reconciliation", (t) => {
   } finally {
     db.close();
   }
+});
+
+test("Missing stores throw MissingStore and symlinks are rejected", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "usage-edge-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const load = reader();
+
+  assert.throws(() => load(join(dir, "missing.sqlite")), MissingStore);
+
+  const real = fixture(join(dir, "real"));
+  const link = join(dir, "link.sqlite");
+  symlinkSync(real, link);
+  assert.throws(() => load(link), /Not a file/);
 });

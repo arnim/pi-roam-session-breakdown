@@ -18,9 +18,22 @@ import {
 import { Dashboard, type Snapshot } from "./contract.ts";
 import {
   localStores,
+  MissingStore,
   UnsupportedStore,
   type SessionSource,
 } from "./storage.ts";
+
+type Outcome =
+  | { kind: "skip" }
+  | {
+      kind: "ok";
+      session: Snapshot["sessions"][number];
+      different: boolean;
+      toolCost: number;
+      unpriced: number;
+    }
+  | { kind: "unsupported" }
+  | { kind: "failed" };
 
 export default defineFacet((host) => {
   const discover = localStores();
@@ -30,6 +43,7 @@ export default defineFacet((host) => {
       const runtime = self.registry(ServerRuntime);
       return {
         load: async (_, ctx) => {
+          ctx.abortSignal?.throwIfAborted();
           const sources = await discover(runtime.value.dataDir);
           const result: Snapshot = {
             sessions: [],
@@ -41,21 +55,29 @@ export default defineFacet((host) => {
           };
           for (let i = 0; i < sources.length; i += 6) {
             ctx.abortSignal?.throwIfAborted();
-            await Promise.all(
-              sources.slice(i, i + 6).map(async ({ session, read }) => {
-                try {
-                  const item = await permitted(session, person, ctx, read);
-                  if (!item) return;
-                  result.sessions.push(item.session);
-                  result.differences += Number(item.different);
-                  result.toolCost += item.toolCost;
-                  result.unpriced += item.unpriced;
-                } catch (error) {
-                  if (error instanceof UnsupportedStore) result.unsupported++;
-                  else result.failed++;
-                }
-              }),
+            const outcomes = await Promise.all(
+              sources
+                .slice(i, i + 6)
+                .map(({ session, read }) =>
+                  permitted(session, person, ctx, read),
+                ),
             );
+            ctx.abortSignal?.throwIfAborted();
+            for (const item of outcomes) {
+              if (item.kind === "skip") continue;
+              if (item.kind === "unsupported") {
+                result.unsupported++;
+                continue;
+              }
+              if (item.kind === "failed") {
+                result.failed++;
+                continue;
+              }
+              result.sessions.push(item.session);
+              result.differences += Number(item.different);
+              result.toolCost += item.toolCost;
+              result.unpriced += item.unpriced;
+            }
           }
           return result;
         },
@@ -76,7 +98,8 @@ async function permitted(
   person: PersonId,
   ctx: Ctx<PiRoamPrincipal>,
   read: SessionSource["read"],
-) {
+): Promise<Outcome> {
+  ctx.abortSignal?.throwIfAborted();
   const access = await ctx.get(SessionAccess, {
     session,
     callerKey: callerKeyOf({ kind: "person", person }),
@@ -85,32 +108,46 @@ async function permitted(
     const current = () =>
       access.state.value.kind === "live" ? access.answer.value : null;
     const given = current();
-    if (!given?.ticks.includes("read")) return null;
-    const locate = await ctx.get(Locate, {
-      ...NOT_ASKED,
-      workspace: session,
-      thing: given.agentThing,
-    });
+    if (!given?.ticks.includes("read")) return { kind: "skip" };
+    let locate;
+    try {
+      locate = await ctx.get(Locate, {
+        ...NOT_ASKED,
+        workspace: session,
+        thing: given.agentThing,
+      });
+    } catch (error) {
+      if (ctx.abortSignal?.aborted) throw error;
+      return { kind: "failed" };
+    }
     try {
       const location =
         locate.state.value.kind === "live" ? locate.located.value : null;
       if (location?.kind !== "ready" || !current()?.ticks.includes("read"))
-        return null;
+        return { kind: "skip" };
       const project = location.path.findLast(
         (p) => p.kind === "pi.coding.project",
       );
-      const { replies, different, unpriced, toolCost } = read();
+      let usage;
+      try {
+        usage = read();
+      } catch (error) {
+        if (error instanceof MissingStore) return { kind: "skip" };
+        if (error instanceof UnsupportedStore) return { kind: "unsupported" };
+        return { kind: "failed" };
+      }
       return {
+        kind: "ok",
         session: {
           id: session,
           title: location.path.at(-1)?.name || "Untitled session",
           project: project?.name || "No project",
           projectId: project?.workspace || "",
-          replies,
+          replies: usage.replies,
         },
-        different,
-        toolCost,
-        unpriced,
+        different: usage.different,
+        toolCost: usage.toolCost,
+        unpriced: usage.unpriced,
       };
     } finally {
       locate.release();

@@ -1,10 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
+import {
+  BACKGROUND_CONTEXT as ctx,
+  withAbortSignal,
+} from "@earendil-works/pi-roam/v1";
 import {
   testServer,
   owner,
@@ -92,6 +95,38 @@ test("Person-scoped session visibility with a shared warm cache", async (tctx) =
       (await read(await person(t, { name: "Guest" }, ctx))).unsupported,
       0,
     );
+
+    // Worker directory without store.sqlite yet is skipped, not counted as failed.
+    mkdirSync(
+      join(t.dataDir, "workers", "00000000-0000-4000-8000-000000000099"),
+      { recursive: true },
+    );
+    const afterEmptyDir = await read(by);
+    assert.equal(afterEmptyDir.failed, 0);
+
+    // Non-person principal (server) is denied by Dashboard admission.
+    await assert.rejects(
+      t.host.root(async (c) => (await c.get(Dashboard, {})).load({}, c), ctx),
+    );
+
+    // Aborted load rejects instead of returning a partial Snapshot.
+    const abort = new AbortController();
+    abort.abort(new Error("cancelled"));
+    const client = await t.client(by, ctx);
+    try {
+      await assert.rejects(
+        client.root(
+          async (c) =>
+            (await c.get(Dashboard, {})).load(
+              {},
+              withAbortSignal(abort.signal, c),
+            ),
+          ctx,
+        ),
+      );
+    } finally {
+      await client.close(ctx);
+    }
   } finally {
     await t.close(ctx);
   }
