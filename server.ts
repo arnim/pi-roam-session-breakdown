@@ -1,5 +1,3 @@
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import {
   allow,
   callerKeyOf,
@@ -18,48 +16,41 @@ import {
   SessionAccess,
 } from "@earendil-works/pi-roam/v1/server";
 import { Dashboard, type Snapshot } from "./contract.ts";
-import { reader } from "./storage.ts";
+import {
+  localStores,
+  UnsupportedStore,
+  type SessionSource,
+} from "./storage.ts";
 
 export default defineFacet((host) => {
-  const read = reader();
+  const discover = localStores();
   host.serve(
     Dashboard,
     (_params, _principal, { person }, self) => {
       const runtime = self.registry(ServerRuntime);
       return {
         load: async (_, ctx) => {
-          const root = join(runtime.value.dataDir, "workers");
+          const sources = await discover(runtime.value.dataDir);
           const result: Snapshot = {
             sessions: [],
             failed: 0,
+            unsupported: 0,
             differences: 0,
             unpriced: 0,
           };
-          const dirs = (
-            await readdir(root, { withFileTypes: true }).catch((e) => {
-              if (e.code === "ENOENT") return [];
-              throw e;
-            })
-          ).filter(
-            (d) =>
-              d.isDirectory() &&
-              /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(d.name),
-          );
-          for (let i = 0; i < dirs.length; i += 6) {
+          for (let i = 0; i < sources.length; i += 6) {
             ctx.abortSignal?.throwIfAborted();
             await Promise.all(
-              dirs.slice(i, i + 6).map(async (d) => {
-                const session = d.name as SessionId;
+              sources.slice(i, i + 6).map(async ({ session, read }) => {
                 try {
-                  const item = await permitted(session, person, ctx, () =>
-                    read(join(root, d.name, "store.sqlite")),
-                  );
+                  const item = await permitted(session, person, ctx, read);
                   if (!item) return;
                   result.sessions.push(item.session);
                   result.differences += Number(item.different);
                   result.unpriced += item.unpriced;
-                } catch {
-                  result.failed++;
+                } catch (error) {
+                  if (error instanceof UnsupportedStore) result.unsupported++;
+                  else result.failed++;
                 }
               }),
             );
@@ -82,7 +73,7 @@ async function permitted(
   session: SessionId,
   person: PersonId,
   ctx: Ctx<PiRoamPrincipal>,
-  read: () => ReturnType<ReturnType<typeof reader>>,
+  read: SessionSource["read"],
 ) {
   const access = await ctx.get(SessionAccess, {
     session,

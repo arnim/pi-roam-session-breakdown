@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { cacheHitRate } from "../cache.ts";
-import { reader } from "../storage.ts";
+import { reader, UnsupportedStore } from "../storage.ts";
 import { fixture } from "./fixture.ts";
 test("Committed replies and ledger comparison, no content, cache invalidation", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "usage-test-"));
@@ -47,3 +47,30 @@ test("Cache hits exclude writes, weight by prompt size and handle no input", () 
   );
   assert.equal(cacheHitRate([]), undefined);
 });
+
+for (const [name, sql] of Object.entries({
+  "unknown Chord version": "UPDATE chord_store_schema SET version=4",
+  "missing column":
+    "ALTER TABLE chord_documents RENAME COLUMN namespace TO address",
+  "unknown record version":
+    'UPDATE "pi.harness.durable:entries" SET "record$v"=2',
+  "unknown ledger version": "UPDATE chord_revisions SET version=2",
+  "delta ledger": "UPDATE chord_revisions SET kind='delta'",
+  "missing assistant usage": `UPDATE "pi.harness.durable:entries" SET record=json_remove(record,'$.model[0].usage') WHERE conversation_id=2`,
+  "changed message shape": `UPDATE "pi.harness.durable:entries" SET record=json_remove(record,'$.model[0].role') WHERE conversation_id=2`,
+})) {
+  test(`Reject the whole store for ${name}, even after a cached read`, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "usage-compat-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const path = fixture(dir),
+      load = reader();
+    assert.equal(load(path).replies.length, 2);
+    const db = new DatabaseSync(path);
+    try {
+      db.exec(sql);
+    } finally {
+      db.close();
+    }
+    assert.throws(() => load(path), UnsupportedStore);
+  });
+}

@@ -65,6 +65,8 @@ export function mount(root, data, openSession, state, refresh, close) {
   $("status").textContent =
     `Local Pi Roam · ${data.sessions.length} readable session${data.sessions.length === 1 ? "" : "s"} · Updated ${new Date().toLocaleTimeString()}`;
   $("warnings").textContent = [
+    data.unsupported &&
+      `${data.unsupported} session(s) excluded: unsupported Pi Roam storage format. Check plugin compatibility before relying on these totals.`,
     data.failed && `${data.failed} stores could not be checked.`,
     data.differences &&
       `${data.differences} sessions differ from the ledger. Only timestamped assistant usage is included.`,
@@ -73,6 +75,15 @@ export function mount(root, data, openSession, state, refresh, close) {
   ]
     .filter(Boolean)
     .join(" ");
+  if (!data.sessions.length) {
+    $("status").textContent =
+      data.unsupported || data.failed
+        ? "Session usage unavailable"
+        : "No readable local session stores found.";
+    $("results").hidden = true;
+    root.host.parentElement.onkeydown = null;
+    return;
+  }
   function stats(a) {
     return [
       new Set(a.map((e) => e.id)).size,

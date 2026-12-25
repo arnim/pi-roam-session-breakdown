@@ -5,12 +5,14 @@ export function fixture(folder: string) {
   mkdirSync(folder, { recursive: true });
   const path = join(folder, "store.sqlite");
   const db = new DatabaseSync(path);
-  db.exec(`create table "pi.harness.durable:entries" (conversation_id integer,record text);
- create table "pi.harness.durable:conversations" (id integer,owner_conversation_id integer);
- create table chord_documents(id integer,namespace text,kind text,retired_at integer);
- create table chord_revisions(document_id integer,kind text,content text);
- insert into "pi.harness.durable:conversations" values(1,0),(2,1);
- insert into "pi.harness.durable:entries" values(1,'{"kind":"pi.tool-result"}');`);
+  db.exec(`create table chord_store_schema(version integer);
+ insert into chord_store_schema values(3);
+ create table "pi.harness.durable:entries" (conversation_id integer,record text,"record$v" integer default 1);
+ create table "pi.harness.durable:conversations" (id integer,owner_conversation_id integer,"record$v" integer default 1);
+ create table chord_documents(id integer,namespace text,kind text,retired_at integer,version integer);
+ create table chord_revisions(document_id integer,kind text,content text,version integer);
+ insert into "pi.harness.durable:conversations"(id,owner_conversation_id) values(1,0),(2,1);
+ insert into "pi.harness.durable:entries"(conversation_id,record) values(1,'{"kind":"pi.tool-result"}');`);
   for (const id of [1, 2]) {
     const provider = id === 1 ? "first" : "second",
       usage = {
@@ -35,15 +37,14 @@ export function fixture(folder: string) {
         },
       ],
     };
-    db.prepare('insert into "pi.harness.durable:entries" values(?,?)').run(
-      id,
-      JSON.stringify(record),
-    );
-    db.prepare("insert into chord_documents values(?,?,'pi.usage',NULL)").run(
+    db.prepare(
+      'insert into "pi.harness.durable:entries"(conversation_id,record) values(?,?)',
+    ).run(id, JSON.stringify(record));
+    db.prepare("insert into chord_documents values(?,?,'pi.usage',NULL,1)").run(
       id,
       `conversation:${id}`,
     );
-    db.prepare("insert into chord_revisions values(?,'base',?)").run(
+    db.prepare("insert into chord_revisions values(?,'base',?,1)").run(
       id,
       JSON.stringify({ models: { [provider + "/example"]: usage }, tools: {} }),
     );

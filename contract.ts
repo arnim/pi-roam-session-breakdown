@@ -37,12 +37,13 @@ const Session = obj({
 const Snapshot = obj({
   sessions: arr(Session),
   failed: int(),
+  unsupported: int(),
   differences: int(),
   unpriced: int(),
 });
 export type Snapshot = Static<typeof Snapshot>;
 export const Dashboard = breakdown.remote("dashboard", {
-  version: 2,
+  version: 3,
   params: {},
   hostAddress: () => Server(),
   admission: obj({ person: PersonId }),

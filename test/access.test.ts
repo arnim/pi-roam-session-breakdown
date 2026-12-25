@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ test("Person-scoped session visibility with a shared warm cache", async () => {
         c,
       );
     }, ctx);
-    fixture(join(t.dataDir, "workers", h.workspace));
+    const path = fixture(join(t.dataDir, "workers", h.workspace));
     const read = async (who: Awaited<ReturnType<typeof owner>>) => {
       const client = await t.client(who, ctx);
       try {
@@ -60,6 +61,20 @@ test("Person-scoped session visibility with a shared warm cache", async () => {
       ctx,
     );
     assert.equal((await read(by)).sessions.length, 1);
+    const db = new DatabaseSync(path);
+    try {
+      db.exec("UPDATE chord_store_schema SET version=99");
+    } finally {
+      db.close();
+    }
+    const incompatible = await read(by);
+    assert.equal(incompatible.unsupported, 1);
+    assert.equal(incompatible.failed, 0);
+    assert.equal(incompatible.sessions.length, 0);
+    assert.equal(
+      (await read(await person(t, { name: "Guest" }, ctx))).unsupported,
+      0,
+    );
   } finally {
     await t.close(ctx);
   }

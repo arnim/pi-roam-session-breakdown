@@ -254,7 +254,8 @@ export const layout = `
   <small>PI ROAM / ACTIVITY</small
   ><nav><button id="refresh">Refresh</button><button id="close">Close</button></nav>
 </header>
-<h1>Session breakdown</h1><p id="status"></p><p id="warnings"></p>
+<h1>Session breakdown</h1><p id="status"></p><p id="warnings" role="status"></p>
+<div id="results">
 <header>
   <nav id="ranges"></nav>
   <nav>
@@ -331,4 +332,5 @@ export const layout = `
     cell. Select a day to inspect it below.
   </p>
 </details>
+</div>
 `;
