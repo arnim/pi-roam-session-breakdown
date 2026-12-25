@@ -1,5 +1,5 @@
 import { layout, styles } from "./layout.ts";
-export function mount(root, data, href, state, refresh, close) {
+export function mount(root, data, openSession, state, refresh, close) {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(styles);
   root.adoptedStyleSheets = [sheet];
@@ -310,7 +310,7 @@ export function mount(root, data, href, state, refresh, close) {
       .slice(0, expanded ? Infinity : 5)
       .map(
         (r) =>
-          `<tr><td>${[...new Set(r.map(key))].map(dot).join("")}<a target="_blank" rel="noopener noreferrer">${escape(sessions.get(r[0].id).title)} ↗</a><br><small>${escape(projects[r[0].p])}</small></td>${stats(
+          `<tr><td>${[...new Set(r.map(key))].map(dot).join("")}<button type="button">${escape(sessions.get(r[0].id).title)}</button><br><small>${escape(projects[r[0].p])}</small></td>${stats(
             r,
           )
             .slice(1)
@@ -319,10 +319,10 @@ export function mount(root, data, href, state, refresh, close) {
       )
       .join("");
     Array.from($("list").rows).forEach((row, i) => {
-      const link = row.querySelector("a");
-      link.href = href(sets[i][0].id);
-      row.onclick = (e) => {
-        if (!link.contains(e.target)) link.click();
+      const id = sets[i][0].id;
+      row.onclick = () => {
+        close();
+        openSession(id);
       };
     });
     root

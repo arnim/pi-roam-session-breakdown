@@ -1,6 +1,6 @@
 # Session Breakdown
 
-Open **Session Breakdown** in the command palette (⌘K / Ctrl+K). Select a day, range or project, switch metric, or press P to separate model providers. Click a session to open its workspace in a new tab. Refresh reads a new snapshot. The last filters survive closing the panel on the same page.
+Open **Session Breakdown** in the command palette (⌘K / Ctrl+K). Select a day, range or project, switch metric, or press P to separate model providers. Click a session row to close the panel and open that session in place, like the sidebar. Refresh reads a new snapshot. The last filters survive closing the panel on the same page.
 
 ## Data and scope
 

@@ -60,7 +60,7 @@ function Panel({ close, state }: { close: () => void; state: object }) {
       el.shadowRoot ?? el.attachShadow({ mode: "open" }),
       data,
       (workspace: import("@earendil-works/pi-roam/v1").SessionId) =>
-        links.href({ kind: "workspace", workspace }),
+        links.open({ kind: "workspace", workspace }),
       state,
       refresh,
       close,

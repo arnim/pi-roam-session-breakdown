@@ -192,7 +192,7 @@ export const styles = `
   }
   td,
   th {
-    padding: 9px 0;
+    padding: 9px 0 9px 12px;
     text-align: right;
     border-bottom: 1px solid var(--line);
   }
@@ -246,7 +246,7 @@ export const styles = `
     color: var(--accent);
     font: inherit;
   }
-#list a {color:var(--accent);text-decoration:none;white-space:normal;overflow-wrap:anywhere} #list td:first-child{min-width:140px;padding-right:10px} #list a:hover{text-decoration:underline} .item span,.legend span {overflow-wrap:anywhere} #bars{max-height:380px;overflow:auto} #warnings{color:#ffd590} #project{max-width:180px}
+#list button {background:transparent;text-align:left;white-space:normal;overflow-wrap:anywhere} #list td:first-child{padding-left:0;min-width:140px;padding-right:10px} #list button:hover{text-decoration:underline} .item span,.legend span {overflow-wrap:anywhere} #bars{max-height:380px;overflow:auto} #warnings{color:#ffd590} #project{max-width:180px}
 #bars svg{width:100%;display:block;font:11px system-ui;fill:#a0b2b5}#reading{color:var(--accent);font-variant-numeric:tabular-nums}#more{margin-top:10px}header>small{letter-spacing:2px} #grid span{grid-column:1}
 `;
 export const layout = `
