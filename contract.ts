@@ -40,11 +40,13 @@ const Snapshot = obj({
   unsupported: int(),
   differences: int(),
   toolCost: num(),
+  backgroundCost: num(),
+  backgroundTokens: num(),
   unpriced: int(),
 });
 export type Snapshot = Static<typeof Snapshot>;
 export const Dashboard = breakdown.remote("dashboard", {
-  version: 4,
+  version: 5,
   params: {},
   hostAddress: () => Server(),
   admission: obj({ person: PersonId }),

@@ -15,8 +15,21 @@ export type SessionUsage = {
   replies: Reply[];
   different: boolean;
   toolCost: number;
+  backgroundCost: number;
+  backgroundTokens: number;
   unpriced: number;
 };
+
+export function emptyUsage(): SessionUsage {
+  return {
+    replies: [],
+    different: false,
+    toolCost: 0,
+    backgroundCost: 0,
+    backgroundTokens: 0,
+    unpriced: 0,
+  };
+}
 
 function accumulate(
   map: Map<string, number[]>,
@@ -37,23 +50,23 @@ function accumulate(
   );
 }
 
+const EPSILON = 1e-7;
+
 export function reconcile(
   entries: Iterable<AssistantUsage>,
   ledger: Iterable<LedgerRow>,
 ): SessionUsage {
   const actual = new Map<string, number[]>(),
     expected = new Map<string, number[]>();
-  const result: SessionUsage = { replies: [], different: false, unpriced: 0, toolCost: 0 };
+  const result = emptyUsage();
   for (const row of entries) {
     const {
       at,
       provider,
       model,
       agent,
-      counters: { input, output, cacheRead, cacheWrite, totalTokens, cost },
+      counters: { input, output, cacheRead, cacheWrite, cost },
     } = row;
-    if (totalTokens !== input + output + cacheRead + cacheWrite)
-      result.different = true;
     if (row.unpriced) result.unpriced++;
     result.replies.push({
       at,
@@ -72,11 +85,27 @@ export function reconcile(
     if (row.kind === "tool") result.toolCost += row.cost;
     else accumulate(expected, row);
   }
-  if (actual.size !== expected.size) result.different = true;
-  for (const [key, a] of actual) {
-    const b = expected.get(key);
-    if (!b || a.some((n, i) => Math.abs(n - b[i]!) >= 1e-7))
+
+  for (const key of actual.keys()) {
+    if (!expected.has(key)) result.different = true;
+  }
+
+  for (const [key, b] of expected) {
+    const a = actual.get(key) ?? [0, 0, 0, 0, 0, 0];
+    // Assistant replies can never exceed the cumulative ledger; if they do,
+    // the ledger is missing commits or out of sync. Conversely, non-reply model
+    // calls (context compaction, prompt cache warming) add directly to the
+    // ledger without creating pi.assistant entries, so expected >= actual is
+    // tracked as background spend rather than a discrepancy.
+    if (a.some((n, i) => n - b[i]! >= EPSILON)) {
       result.different = true;
+      continue;
+    }
+    const extraTokens =
+      b[0]! - a[0]! + (b[1]! - a[1]!) + (b[2]! - a[2]!) + (b[3]! - a[3]!);
+    const extraCost = b[5]! - a[5]!;
+    if (extraTokens >= EPSILON) result.backgroundTokens += extraTokens;
+    if (extraCost >= EPSILON) result.backgroundCost += extraCost;
   }
   return result;
 }

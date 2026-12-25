@@ -1,26 +1,38 @@
-// Private Pi Roam 1.10 layout: Chord schema 3, Durable records and usage documents v1.
+// Private Pi Roam 1.10/1.11 layout: Chord schema 3, Durable records and usage documents v1.
 // This is the only module that understands internal table names and JSON shapes.
 import type { DatabaseSync } from "node:sqlite";
-import type { AssistantUsage, Counters, LedgerRow } from "./usage.ts";
-import { reconcile } from "./usage.ts";
+import type { AssistantUsage, Counters, LedgerRow, SessionUsage } from "./usage.ts";
+import { emptyUsage, reconcile } from "./usage.ts";
 
 export class UnsupportedStore extends Error {}
 function check(condition: unknown, reason: string): asserts condition {
   if (!condition) throw new UnsupportedStore(reason);
 }
-const entries = "pi.harness.durable:entries",
-  conversations = "pi.harness.durable:conversations";
-const required = {
+const owner = "pi.harness.durable",
+  entries = `${owner}:entries`,
+  conversations = `${owner}:conversations`;
+const coreRequired = {
   chord_store_schema: ["version"],
-  [entries]: ["conversation_id", "record", "record$v"],
-  [conversations]: ["id", "owner_conversation_id", "record$v"],
-  chord_documents: ["id", "namespace", "kind", "retired_at", "version"],
+  chord_documents: ["id", "owner", "namespace", "kind", "retired_at", "version"],
   chord_revisions: ["document_id", "kind", "content", "version"],
 };
-function validateLayout(db: DatabaseSync) {
-  const columns = db.prepare("SELECT name FROM pragma_table_info(?)");
-  for (const [table, fields] of Object.entries(required)) {
-    const known = new Set(columns.all(table).map((r) => r.name));
+const durableRequired = {
+  [entries]: ["conversation_id", "record", "record$v"],
+  [conversations]: ["id", "owner_conversation_id", "record$v"],
+};
+
+function tableColumns(db: DatabaseSync, table: string) {
+  return new Set(
+    db
+      .prepare("SELECT name FROM pragma_table_info(?)")
+      .all(table)
+      .map((r) => r.name),
+  );
+}
+
+function validateLayout(db: DatabaseSync): boolean {
+  for (const [table, fields] of Object.entries(coreRequired)) {
+    const known = tableColumns(db, table);
     check(
       fields.every((f) => known.has(f)),
       `Unsupported columns: ${table}`,
@@ -31,6 +43,32 @@ function validateLayout(db: DatabaseSync) {
     versions.length === 1 && versions[0]?.version === 3,
     "Unsupported Chord schema",
   );
+
+  const entriesCols = tableColumns(db, entries);
+  const conversationsCols = tableColumns(db, conversations);
+  if (entriesCols.size === 0 && conversationsCols.size === 0) {
+    // A Chord store opened before Durable initialized has no Durable tables or usage docs.
+    check(
+      !db
+        .prepare(
+          `SELECT 1 FROM chord_documents WHERE owner=? AND kind='pi.usage' AND retired_at IS NULL LIMIT 1`,
+        )
+        .get(owner),
+      `Unsupported columns: ${entries}`,
+    );
+    return false;
+  }
+
+  for (const [table, cols] of [
+    [entries, entriesCols],
+    [conversations, conversationsCols],
+  ] as const) {
+    const fields = durableRequired[table];
+    check(
+      fields.every((f) => cols.has(f)),
+      `Unsupported columns: ${table}`,
+    );
+  }
   for (const table of [entries, conversations]) {
     check(
       !db
@@ -39,6 +77,7 @@ function validateLayout(db: DatabaseSync) {
       "Unsupported Durable record version",
     );
   }
+  return true;
 }
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -125,9 +164,9 @@ function* ledgerRows(db: DatabaseSync): Generator<LedgerRow> {
     .prepare(
       `SELECT d.namespace,d.version dv,r.version rv,r.kind,r.content
  FROM chord_documents d JOIN chord_revisions r ON r.document_id=d.id
- WHERE d.kind='pi.usage' AND d.retired_at IS NULL`,
+ WHERE d.owner=? AND d.kind='pi.usage' AND d.retired_at IS NULL`,
     )
-    .iterate()) {
+    .iterate(owner)) {
     const ns = row.namespace;
     check(
       typeof ns === "string" &&
@@ -155,7 +194,7 @@ function* ledgerRows(db: DatabaseSync): Generator<LedgerRow> {
       yield { kind: "tool", cost: decode(value).counters.cost };
   }
 }
-export function readDurableV3(db: DatabaseSync) {
-  validateLayout(db);
+export function readDurableV3(db: DatabaseSync): SessionUsage {
+  if (!validateLayout(db)) return emptyUsage();
   return reconcile(assistantRows(db), ledgerRows(db));
 }

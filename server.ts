@@ -30,6 +30,8 @@ type Outcome =
       session: Snapshot["sessions"][number];
       different: boolean;
       toolCost: number;
+      backgroundCost: number;
+      backgroundTokens: number;
       unpriced: number;
     }
   | { kind: "unsupported" }
@@ -51,6 +53,8 @@ export default defineFacet((host) => {
             unsupported: 0,
             differences: 0,
             toolCost: 0,
+            backgroundCost: 0,
+            backgroundTokens: 0,
             unpriced: 0,
           };
           for (let i = 0; i < sources.length; i += 6) {
@@ -76,6 +80,8 @@ export default defineFacet((host) => {
               result.sessions.push(item.session);
               result.differences += Number(item.different);
               result.toolCost += item.toolCost;
+              result.backgroundCost += item.backgroundCost;
+              result.backgroundTokens += item.backgroundTokens;
               result.unpriced += item.unpriced;
             }
           }
@@ -147,6 +153,8 @@ async function permitted(
         },
         different: usage.different,
         toolCost: usage.toolCost,
+        backgroundCost: usage.backgroundCost,
+        backgroundTokens: usage.backgroundTokens,
         unpriced: usage.unpriced,
       };
     } finally {

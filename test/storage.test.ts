@@ -98,13 +98,126 @@ test("Tool spend is separate from model reconciliation", (t) => {
   }
 });
 
-test("Missing stores throw MissingStore and symlinks are rejected", (t) => {
+test("Background model spend (compaction/cache warming) is tracked separately from discrepancies", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "usage-bg-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = fixture(dir);
+  const load = reader();
+  const db = new DatabaseSync(path);
+  try {
+    // Simulate compaction/cache-warming adding extra model usage to pi.usage.models
+    // on both an existing model bucket and a dedicated compaction model bucket.
+    const extraSame = {
+      input: 22,
+      output: 11,
+      cacheRead: 5,
+      cacheWrite: 1,
+      totalTokens: 39,
+      cost: { total: 0.004 },
+    };
+    const extraOther = {
+      input: 100,
+      output: 40,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 140,
+      cost: { total: 0.005 },
+    };
+    db.prepare(`UPDATE chord_revisions SET content=? WHERE document_id=1`).run(
+      JSON.stringify({
+        models: {
+          "first/example": extraSame,
+          "first/summarizer": extraOther,
+        },
+        tools: {},
+      }),
+    );
+    const data = load(path);
+    assert.equal(data.different, false);
+    assert.equal(data.backgroundTokens, 154); // (22-12)+(11-7) + 140
+    assert.ok(Math.abs(data.backgroundCost - 0.008) < 1e-9);
+
+    // Ledger smaller than assistant replies IS a true discrepancy.
+    db.prepare(`UPDATE chord_revisions SET content=? WHERE document_id=1`).run(
+      JSON.stringify({
+        models: {
+          "first/example": {
+            input: 5,
+            output: 7,
+            cacheRead: 5,
+            cacheWrite: 1,
+            totalTokens: 18,
+            cost: { total: 0.001 },
+          },
+        },
+        tools: {},
+      }),
+    );
+    assert.equal(load(path).different, true);
+  } finally {
+    db.close();
+  }
+});
+
+test("Provider totalTokens variance matching entry and ledger is not flagged as a discrepancy", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "usage-total-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = fixture(dir);
+  const load = reader();
+  const db = new DatabaseSync(path);
+  try {
+    // e.g. Gemini totalTokenCount exceeding input+output+cacheRead+cacheWrite
+    db.exec(
+      `UPDATE "pi.harness.durable:entries" SET record=json_set(record,'$.model[0].usage.totalTokens',30) WHERE conversation_id=1`,
+    );
+    db.exec(
+      `UPDATE chord_revisions SET content=json_set(content,'$.models."first/example".totalTokens',30) WHERE document_id=1`,
+    );
+    const data = load(path);
+    assert.equal(data.different, false);
+    assert.equal(data.backgroundTokens, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("Fresh Chord v3 store without Durable tables returns empty usage; symlinks and missing stores are rejected", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "usage-edge-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const load = reader();
 
+  // Missing store
   assert.throws(() => load(join(dir, "missing.sqlite")), MissingStore);
 
+  // Fresh Chord v3 store before Durable creates its tables
+  const fresh = join(dir, "fresh.sqlite");
+  const db = new DatabaseSync(fresh);
+  try {
+    db.exec(`
+      create table chord_store_schema(version integer);
+      insert into chord_store_schema values(3);
+      create table chord_documents(id integer,owner text not null,namespace text,kind text,retired_at integer,version integer);
+      create table chord_revisions(document_id integer,kind text,content text,version integer);
+    `);
+  } finally {
+    db.close();
+  }
+  const empty = load(fresh);
+  assert.deepEqual(empty.replies, []);
+  assert.equal(empty.different, false);
+
+  // If a pi.usage doc owned by pi.harness.durable exists without Durable tables, reject
+  const db2 = new DatabaseSync(fresh);
+  try {
+    db2.exec(
+      `insert into chord_documents values(1,'pi.harness.durable','conversation:1','pi.usage',NULL,1)`,
+    );
+  } finally {
+    db2.close();
+  }
+  assert.throws(() => load(fresh), UnsupportedStore);
+
+  // Symlink is rejected
   const real = fixture(join(dir, "real"));
   const link = join(dir, "link.sqlite");
   symlinkSync(real, link);
