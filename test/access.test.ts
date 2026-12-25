@@ -32,7 +32,7 @@ test("Person-scoped session visibility with a shared warm cache", async () => {
         c,
       );
     }, ctx);
-    const path = fixture(join(t.dataDir, "workers", h.workspace));
+    const path = fixture(join(t.dataDir, "workers", h.workspace), true);
     const read = async (who: Awaited<ReturnType<typeof owner>>) => {
       const client = await t.client(who, ctx);
       try {
@@ -46,10 +46,13 @@ test("Person-scoped session visibility with a shared warm cache", async () => {
     };
     const yes = await read(await owner(t, ctx));
     assert.equal(yes.failed, 0);
+    assert.equal(yes.toolCost, 0.002);
+    assert.equal(yes.differences, 0);
     assert.equal(yes.sessions.length, 1);
     assert.equal(yes.sessions[0].replies.length, 2);
     const no = await read(await person(t, { name: "Other" }, ctx));
     assert.equal(no.sessions.length, 0);
+    assert.equal(no.toolCost, 0);
     const store = await thingsStore(t.host, ctx);
     await store.setArchived(
       { workspace: h.workspace, parent: store.pi, archived: true },

@@ -74,3 +74,26 @@ for (const [name, sql] of Object.entries({
     assert.throws(() => load(path), UnsupportedStore);
   });
 }
+
+test("Tool spend is separate from model reconciliation", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "usage-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = fixture(dir, true);
+  const load = reader();
+  const data = load(path);
+  assert.equal(data.toolCost, 0.002);
+  assert.equal(data.different, false);
+  assert.equal(data.replies.length, 2);
+  const db = new DatabaseSync(path);
+  try {
+    db.exec(`UPDATE chord_revisions SET content = json_set(content, '$.models', json('{}'))`);
+    assert.equal(load(path).different, true);
+    db.exec(`DELETE FROM "pi.harness.durable:entries"`);
+    const toolsOnly = load(path);
+    assert.equal(toolsOnly.toolCost, 0.002);
+    assert.equal(toolsOnly.different, false);
+    assert.deepEqual(toolsOnly.replies, []);
+  } finally {
+    db.close();
+  }
+});

@@ -6,11 +6,15 @@ export type Counters = Pick<
   "input" | "output" | "cacheRead" | "cacheWrite" | "cost"
 > & { totalTokens: number };
 export type UsageRecord = { bucket: string; counters: Counters };
+export type LedgerRow =
+  | ({ kind: "model" } & UsageRecord)
+  | { kind: "tool"; cost: number };
 export type AssistantUsage = UsageRecord &
   Pick<Reply, "at" | "provider" | "model" | "agent"> & { unpriced: boolean };
 export type SessionUsage = {
   replies: Reply[];
   different: boolean;
+  toolCost: number;
   unpriced: number;
 };
 
@@ -35,11 +39,11 @@ function accumulate(
 
 export function reconcile(
   entries: Iterable<AssistantUsage>,
-  ledger: Iterable<UsageRecord>,
+  ledger: Iterable<LedgerRow>,
 ): SessionUsage {
   const actual = new Map<string, number[]>(),
     expected = new Map<string, number[]>();
-  const result: SessionUsage = { replies: [], different: false, unpriced: 0 };
+  const result: SessionUsage = { replies: [], different: false, unpriced: 0, toolCost: 0 };
   for (const row of entries) {
     const {
       at,
@@ -64,7 +68,10 @@ export function reconcile(
     });
     accumulate(actual, row);
   }
-  for (const row of ledger) accumulate(expected, row);
+  for (const row of ledger) {
+    if (row.kind === "tool") result.toolCost += row.cost;
+    else accumulate(expected, row);
+  }
   if (actual.size !== expected.size) result.different = true;
   for (const [key, a] of actual) {
     const b = expected.get(key);
