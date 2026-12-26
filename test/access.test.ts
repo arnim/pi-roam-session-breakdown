@@ -49,7 +49,7 @@ test("Person-scoped session visibility with a shared warm cache", async (tctx) =
         c,
       );
     }, ctx);
-    const path = fixture(join(t.dataDir, "workers", h.workspace), true);
+    const path = fixture(join(t.dataDir, "workers", h.workspace), true, 4);
     const read = async (who: Awaited<ReturnType<typeof owner>>) => {
       const client = await t.client(who, ctx);
       try {

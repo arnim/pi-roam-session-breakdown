@@ -1,12 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-export function fixture(folder: string, withTools = false) {
+export function fixture(folder: string, withTools = false, schema: 3 | 4 = 3) {
   mkdirSync(folder, { recursive: true });
   const path = join(folder, "store.sqlite");
   const db = new DatabaseSync(path);
   db.exec(`create table chord_store_schema(version integer);
- insert into chord_store_schema values(3);
+ insert into chord_store_schema values(${schema});
  create table "pi.harness.durable:entries" (conversation_id integer,record text,"record$v" integer default 1);
  create table "pi.harness.durable:conversations" (id integer,owner_conversation_id integer,"record$v" integer default 1);
  create table chord_documents(id integer,owner text not null default 'pi.harness.durable',namespace text,kind text,retired_at integer,version integer);

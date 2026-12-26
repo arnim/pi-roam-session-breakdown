@@ -1,4 +1,4 @@
-// Private Pi Roam 1.10/1.11 layout: Chord schema 3, Durable records and usage documents v1.
+// Private Pi Roam 1.10–1.12 layout: Chord schemas 3 and 4, Durable records and usage documents v1.
 // This is the only module that understands internal table names and JSON shapes.
 import type { DatabaseSync } from "node:sqlite";
 import type { AssistantUsage, Counters, LedgerRow, SessionUsage } from "./usage.ts";
@@ -40,7 +40,8 @@ function validateLayout(db: DatabaseSync): boolean {
   }
   const versions = db.prepare("SELECT version FROM chord_store_schema").all();
   check(
-    versions.length === 1 && versions[0]?.version === 3,
+    versions.length === 1 &&
+      (versions[0]?.version === 3 || versions[0]?.version === 4),
     "Unsupported Chord schema",
   );
 
@@ -194,7 +195,7 @@ function* ledgerRows(db: DatabaseSync): Generator<LedgerRow> {
       yield { kind: "tool", cost: decode(value).counters.cost };
   }
 }
-export function readDurableV3(db: DatabaseSync): SessionUsage {
+export function readDurableUsage(db: DatabaseSync): SessionUsage {
   if (!validateLayout(db)) return emptyUsage();
   return reconcile(assistantRows(db), ledgerRows(db));
 }

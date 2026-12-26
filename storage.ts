@@ -5,8 +5,8 @@ import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { SessionUsage } from "./usage.ts";
-import { readDurableV3 } from "./durable-v3.ts";
-export { UnsupportedStore } from "./durable-v3.ts";
+import { readDurableUsage } from "./durable.ts";
+export { UnsupportedStore } from "./durable.ts";
 
 export class MissingStore extends Error {}
 export type SessionSource = { session: SessionId; read: () => SessionUsage };
@@ -72,7 +72,7 @@ export function reader() {
     try {
       db.exec("PRAGMA query_only=ON; BEGIN");
       inTx = true;
-      const value = readDurableV3(db);
+      const value = readDurableUsage(db);
       if (signature(path) === stamp) {
         cache.set(path, { stamp, value });
       }

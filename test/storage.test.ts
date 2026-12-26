@@ -48,8 +48,28 @@ test("Cache hits exclude writes, weight by prompt size and handle no input", () 
   assert.equal(cacheHitRate([]), undefined);
 });
 
+test("Chord 4 preserves Chord 3 usage and still rejects incompatible records", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "usage-reset-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = fixture(dir, true);
+  const load = reader();
+  const before = load(path);
+  const db = new DatabaseSync(path);
+  try {
+    db.exec("UPDATE chord_store_schema SET version=4");
+    const after = load(path);
+    assert.notEqual(after, before); // not just a cache hit
+    assert.deepEqual(after, before);
+    db.exec('UPDATE "pi.harness.durable:entries" SET "record$v"=2');
+    assert.throws(() => load(path), UnsupportedStore);
+  } finally {
+    db.close();
+  }
+});
+
 for (const [name, sql] of Object.entries({
-  "unknown Chord version": "UPDATE chord_store_schema SET version=4",
+  "unknown Chord version": "UPDATE chord_store_schema SET version=5",
+  "ambiguous Chord version": "INSERT INTO chord_store_schema VALUES(4)",
   "missing column":
     "ALTER TABLE chord_documents RENAME COLUMN namespace TO address",
   "unknown record version":
@@ -101,7 +121,7 @@ test("Tool spend is separate from model reconciliation", (t) => {
 test("Background model spend (compaction/cache warming) is tracked separately from discrepancies", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "usage-bg-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const path = fixture(dir);
+  const path = fixture(dir, false, 4);
   const load = reader();
   const db = new DatabaseSync(path);
   try {
