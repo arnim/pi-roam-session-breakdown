@@ -107,7 +107,7 @@ async function capture() {
  import '@earendil-works/design-tokens/pi.css';
  import '@earendil-works/elanor-fonts/niphra-sans.css';
  import '@earendil-works/elanor-react/elanor.min.css';
- import {BreakdownModal} from './dashboard.tsx';
+ import {BreakdownModal} from './src/ui/dashboard.tsx';
  const root=createRoot(document.querySelector('main'));let generation=0;
  export function mount(data){
  function Demo(){const [state,setState]=useState({});const [open, toggle]=useState(true);

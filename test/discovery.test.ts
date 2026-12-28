@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { localStores } from "../storage.ts";
+import { localStores } from "../src/storage/storage.ts";
 import { fixture } from "./fixture.ts";
 
 test("Discovery keeps more than 512 stores warm and prunes removed workers", async (t) => {

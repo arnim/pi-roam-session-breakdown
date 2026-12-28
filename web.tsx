@@ -14,10 +14,10 @@ import {
   ChatBubbleIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useState } from "react";
-import type { DashboardState } from "./analytics.ts";
+import type { DashboardState } from "./src/analytics/analytics.ts";
 import { Dashboard, messages, type Snapshot } from "./contract.ts";
 import { breakdown } from "./plugin.ts";
-import { BreakdownModal } from "./dashboard.tsx";
+import { BreakdownModal } from "./src/ui/dashboard.tsx";
 
 const action = {
   id: breakdown.id("open"),

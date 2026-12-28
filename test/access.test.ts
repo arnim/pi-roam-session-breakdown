@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -32,6 +32,7 @@ test("Person-scoped session visibility with a shared warm cache", async (tctx) =
     )
       copyFileSync(join(source, file.name), join(root, file.name));
   }
+  cpSync(join(source, "src"), join(root, "src"), { recursive: true });
   const t = await testServer({ plugins: [root] }, ctx);
   try {
     const by = await owner(t, ctx);

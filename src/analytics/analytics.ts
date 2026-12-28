@@ -1,5 +1,5 @@
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import type { Snapshot } from "./contract.ts";
+import type { Snapshot } from "../../contract.ts";
 import { cacheHitRate } from "./cache.ts";
 
 export type Metric = 0 | 1 | 2 | 3;

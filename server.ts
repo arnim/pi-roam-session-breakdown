@@ -21,7 +21,7 @@ import {
   MissingStore,
   UnsupportedStore,
   type SessionSource,
-} from "./storage.ts";
+} from "./src/storage/storage.ts";
 
 type Outcome =
   | { kind: "skip" }

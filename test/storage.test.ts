@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { cacheHitRate } from "../cache.ts";
-import { MissingStore, reader, UnsupportedStore } from "../storage.ts";
+import { cacheHitRate } from "../src/analytics/cache.ts";
+import { MissingStore, reader, UnsupportedStore } from "../src/storage/storage.ts";
 import { fixture } from "./fixture.ts";
 test("Committed replies and ledger comparison, no content, cache invalidation", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "usage-test-"));

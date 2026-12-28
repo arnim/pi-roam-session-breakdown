@@ -1,4 +1,4 @@
-import type { Reply } from "./contract.ts";
+import type { Reply } from "../../contract.ts";
 
 // Weight by prompt tokens, not by the number of replies. Writes are not hits.
 export function cacheHitRate(

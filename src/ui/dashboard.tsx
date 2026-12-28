@@ -1,5 +1,5 @@
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import type { Snapshot } from "./contract.ts";
+import type { Snapshot } from "../../contract.ts";
 import {
   computeView,
   dayOfWeek,
@@ -18,7 +18,7 @@ import {
   type DashboardState,
   type GroupBy,
   type Metric,
-} from "./analytics.ts";
+} from "../analytics/analytics.ts";
 import { useMemo, useState } from "react";
 import {
   Button,

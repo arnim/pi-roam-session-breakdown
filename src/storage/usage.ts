@@ -1,5 +1,5 @@
 // Storage-independent usage accounting. Inputs contain counters, never transcript text.
-import type { Reply } from "./contract.ts";
+import type { Reply } from "../../contract.ts";
 
 export type Counters = Pick<
   Reply,

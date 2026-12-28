@@ -13,7 +13,7 @@ import {
   plural,
   prepareData,
   shiftDays,
-} from "../analytics.ts";
+} from "../src/analytics/analytics.ts";
 import type { Snapshot } from "../contract.ts";
 
 function sampleSnapshot(today: Date): Snapshot {
