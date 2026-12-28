@@ -13,11 +13,11 @@ import {
   useHeld,
   ChatBubbleIcon,
 } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { DashboardState } from "./analytics.ts";
 import { Dashboard, messages, type Snapshot } from "./contract.ts";
 import { breakdown } from "./plugin.ts";
-import { mount } from "./dashboard.ts";
+import { BreakdownModal } from "./dashboard.tsx";
 
 const action = {
   id: breakdown.id("open"),
@@ -26,16 +26,6 @@ const action = {
 };
 const params = {},
   noRead = [] as const;
-
-const fallbackButtonStyle = {
-  background: "transparent",
-  color: "var(--semantic-color-text-primary)",
-  font: "inherit",
-  border: "1px solid var(--semantic-color-border-primary)",
-  borderRadius: 8,
-  padding: "6px 11px",
-  cursor: "pointer",
-} as const;
 
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
@@ -46,12 +36,13 @@ export default defineFacet((_host, self) => {
 function Launcher() {
   const [open, setOpen] = useState(false);
   const [generation, setGeneration] = useState(0);
-  const state = useRef<DashboardState>({});
+  const [state, setState] = useState<DashboardState>({});
   useCommand(action, () => setOpen(true));
   return open ? (
     <Panel
       key={generation}
-      state={state.current}
+      state={state}
+      setState={setState}
       reopen={() => setGeneration((g) => g + 1)}
       close={() => setOpen(false)}
     />
@@ -62,10 +53,12 @@ function Panel({
   close,
   reopen,
   state,
+  setState,
 }: {
   close: () => void;
   reopen: () => void;
   state: DashboardState;
+  setState: (state: DashboardState) => void;
 }) {
   const links = useLinks();
   const hold = useHeld(Dashboard, params, noRead);
@@ -73,9 +66,7 @@ function Panel({
   const load = held?.plain.load;
   const { overlap } = useAction(held);
   const run = useEffectEvent(overlap);
-  const dialog = useRef<HTMLDialogElement>(null),
-    node = useRef<HTMLDivElement>(null),
-    dispose = useRef<(() => void) | null>(null);
+  const [data, setData] = useState<Snapshot>();
   const [attempt, retry] = useState(0),
     [failure, setFailure] = useState<string | null>(null),
     [busy, setBusy] = useState(true);
@@ -87,30 +78,6 @@ function Panel({
   };
 
   useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => {
-      dispose.current?.();
-      dispose.current = null;
-      el.close();
-    };
-  }, []);
-
-  const show = useEffectEvent((data: Snapshot) => {
-    const el = node.current!;
-    dispose.current?.();
-    dispose.current = mount(
-      el.shadowRoot ?? el.attachShadow({ mode: "open" }),
-      data,
-      (workspace: SessionId) => links.open({ kind: "workspace", workspace }),
-      state,
-      refresh,
-      close,
-      dialog.current,
-    );
-  });
-
-  useEffect(() => {
     if (!load) return;
     const abort = new AbortController();
     setFailure(null);
@@ -119,12 +86,7 @@ function Panel({
       (answer) => {
         if (abort.signal.aborted) return;
         if (answer.kind === "done") {
-          try {
-            show(answer.value);
-          } catch (e) {
-            console.error("Session Breakdown render failed", e);
-            setFailure("Unable to render session usage.");
-          }
+          setData(answer.value);
         } else {
           console.error("Session Breakdown failed", answer.error);
           setFailure(answer.error || "Unable to read session usage.");
@@ -140,45 +102,16 @@ function Panel({
   const waiting = busy || errorMessage !== null || !load;
 
   return (
-    <dialog
-      ref={dialog}
-      onCancel={close}
-      aria-label="Session Breakdown"
-      style={{
-        width: "min(980px,96vw)",
-        maxHeight: "92dvh",
-        margin: "auto",
-        padding: 0,
-        background: "var(--semantic-color-background-canvas)",
-        color: "var(--semantic-color-text-primary)",
-        border: "1px solid var(--semantic-color-border-primary)",
-        borderRadius: 16,
-        overflow: "auto",
-      }}
-    >
-      {waiting && (
-        <div
-          style={{
-            padding: 24,
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-            font: "14px/1.5 system-ui",
-          }}
-        >
-          <span>{errorMessage ?? "Reading local sessions…"}</span>
-          {errorMessage !== null && (
-            <button style={fallbackButtonStyle} onClick={refresh}>
-              Retry
-            </button>
-          )}
-          <button style={fallbackButtonStyle} onClick={close}>
-            Close
-          </button>
-        </div>
-      )}
-      <div ref={node} hidden={waiting} />
-    </dialog>
+    <BreakdownModal
+      data={waiting ? undefined : data}
+      error={errorMessage}
+      state={state}
+      setState={setState}
+      refresh={refresh}
+      close={close}
+      openSession={(workspace: SessionId) =>
+        links.open({ kind: "workspace", workspace })
+      }
+    />
   );
 }

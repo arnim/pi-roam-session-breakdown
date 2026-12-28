@@ -1,0 +1,219 @@
+.panel {
+  --muted: var(--semantic-color-text-secondary);
+  --line: var(--semantic-color-border-primary);
+  --accent: var(--semantic-color-text-positive);
+  --track: color-mix(
+    in srgb,
+    var(--semantic-color-text-primary) 9%,
+    var(--semantic-color-background-surface)
+  );
+  --border: var(--semantic-dimension-border-width-default) solid var(--line);
+  --gap: var(--semantic-dimension-space-gap-small);
+  --pad: var(--semantic-dimension-space-padding-x-large);
+  inline-size: min(62rem, 100%);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--semantic-dimension-space-gap-medium);
+  padding: var(--semantic-dimension-space-padding-xx-large);
+  font: var(--semantic-typography-ui-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.panel h2 {
+  margin: 0;
+  font: var(--semantic-typography-ui-label);
+}
+.panel small,
+.panel p,
+.panel summary,
+.legend,
+.hint,
+.panel label,
+.item,
+.panel table {
+  font: var(--semantic-typography-ui-secondary);
+}
+.panel small,
+.panel p,
+.panel summary,
+.legend,
+.panel th {
+  color: var(--muted);
+}
+.panel p {
+  margin: var(--gap) 0;
+}
+.panel p.warning {
+  color: var(--semantic-color-text-warning);
+}
+.row,
+.actions,
+.legend,
+.panel label {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex-wrap: wrap;
+}
+.row {
+  justify-content: space-between;
+}
+.pick {
+  max-inline-size: min(14rem, 100%);
+}
+.metrics,
+.split {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.metrics button {
+  min-inline-size: 0;
+  block-size: auto;
+  padding: var(--semantic-dimension-space-padding-large);
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+.metrics strong {
+  display: block;
+  font: var(--semantic-typography-ui-lead);
+}
+.metrics button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.split {
+  grid-template-columns: 1.28fr 1fr;
+}
+.panel section {
+  background: var(--semantic-color-background-surface);
+  border: var(--border);
+  border-radius: var(--semantic-dimension-radius-medium);
+  padding: var(--pad);
+  min-inline-size: 0;
+}
+/* The calendar's square targets and variable-area marks are chart geometry. */
+.grid {
+  display: grid;
+  gap: var(--semantic-dimension-space-gap-x-small);
+  align-items: center;
+  font: var(--semantic-typography-ui-tertiary);
+  color: var(--muted);
+  margin: var(--pad) auto;
+}
+.grid > span {
+  grid-column: 1;
+}
+.grid button,
+.grid button span {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--semantic-dimension-radius-small);
+}
+.grid button {
+  padding: 0;
+  border: none;
+  max-width: 2rem;
+  justify-self: center;
+  background: var(--track);
+  cursor: pointer;
+}
+.grid button:hover,
+.grid button:focus-visible,
+.grid button[aria-pressed="true"] {
+  outline: var(--semantic-dimension-border-width-focus-ring) solid
+    var(--semantic-color-text-primary);
+}
+.grid button:focus-visible {
+  outline-offset: var(--semantic-dimension-border-width-medium);
+}
+.hint {
+  color: var(--accent);
+  min-block-size: 2lh;
+}
+.dot {
+  display: inline-block;
+  width: 0.65em;
+  aspect-ratio: 1;
+  border-radius: var(--semantic-dimension-radius-small);
+  margin-right: var(--semantic-dimension-space-gap-x-small);
+}
+.bars {
+  max-height: 24rem;
+  overflow: auto;
+}
+.item {
+  margin: var(--pad) 0;
+}
+.bar {
+  height: var(--semantic-dimension-space-padding-small);
+  background: var(--track);
+  border-radius: var(--semantic-dimension-radius-full);
+  margin-top: var(--semantic-dimension-space-gap-x-small);
+}
+.bar div {
+  height: 100%;
+  border-radius: inherit;
+}
+/* Axis labels scale with the SVG viewBox, not independently of the plot. */
+.hourly {
+  width: 100%;
+  display: block;
+  font-size: 11px;
+  fill: var(--muted);
+}
+.scroll {
+  overflow: auto;
+  margin-block-end: var(--gap);
+}
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.panel td,
+.panel th {
+  padding: var(--gap);
+  text-align: right;
+  border-bottom: var(--border);
+  white-space: nowrap;
+}
+.panel td:first-child,
+.panel th:first-child {
+  text-align: left;
+  padding-left: 0;
+  min-width: 10rem;
+  white-space: normal;
+}
+.panel td button {
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  color: var(--accent);
+}
+.panel tbody tr,
+.panel summary {
+  cursor: pointer;
+}
+.panel tbody tr:hover,
+.panel tbody tr:focus-within {
+  background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+@media (max-width: 46rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .panel {
+    --pad: var(--semantic-dimension-space-padding-medium);
+    padding: var(--pad);
+  }
+  .grid {
+    gap: var(--semantic-dimension-space-gap-xx-small);
+  }
+}
