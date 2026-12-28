@@ -29,9 +29,9 @@ const params = {},
 
 const fallbackButtonStyle = {
   background: "transparent",
-  color: "#eef4f3",
+  color: "var(--semantic-color-text-primary)",
   font: "inherit",
-  border: "1px solid #314045",
+  border: "1px solid var(--semantic-color-border-primary)",
   borderRadius: 8,
   padding: "6px 11px",
   cursor: "pointer",
@@ -149,12 +149,11 @@ function Panel({
         maxHeight: "92dvh",
         margin: "auto",
         padding: 0,
-        background: "#111719",
-        color: "#eef4f3",
-        border: "1px solid #314045",
+        background: "var(--semantic-color-background-canvas)",
+        color: "var(--semantic-color-text-primary)",
+        border: "1px solid var(--semantic-color-border-primary)",
         borderRadius: 16,
         overflow: "auto",
-        colorScheme: "dark",
       }}
     >
       {waiting && (

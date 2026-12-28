@@ -5,14 +5,13 @@ export const styles = `
   :host([hidden]){display:none} :host {display:block;
     margin: auto;
     max-width: 980px;
-    background: #111719;
-    color: #eef4f3;
     font: 14px/1.5 system-ui;
     padding: clamp(12px, 3vw, 30px);
-    --muted: #a0b2b5;
-    --line: #314045;
-    --accent: #94efd1;
-    color-scheme: dark;
+    --muted: var(--semantic-color-text-secondary);
+    --line: var(--semantic-color-border-primary);
+    --accent: var(--semantic-color-text-positive);
+    --selected: color-mix(in srgb, var(--accent) 7%, transparent);
+    --track: color-mix(in srgb, var(--semantic-color-text-primary) 9%, var(--semantic-color-background-surface));
   }
   header,
   .row,
@@ -62,7 +61,7 @@ export const styles = `
     padding: 6px 11px;
   }
   select {
-    background: #192225;
+    background: var(--semantic-color-background-surface);
   }
   nav {
     justify-content: start;
@@ -73,18 +72,18 @@ export const styles = `
   }
   button:hover,
   button:focus-visible {
-    outline: 1px solid white;
+    outline: 1px solid var(--semantic-color-text-primary);
   }
   button.on {
     color: var(--accent);
-    background: #203933;
-    border-color: #509d88;
+    background: var(--selected);
+    border-color: var(--accent);
   }
   .tag {
-    color: #ffd590;
+    color: var(--semantic-color-text-warning);
     letter-spacing: 0.6px;
     font: 11px monospace;
-    border: 1px solid #735b38;
+    border: 1px solid var(--semantic-color-border-warning);
     border-radius: 20px;
     padding: 4px 10px;
   }
@@ -109,7 +108,7 @@ export const styles = `
     grid-template-columns: 1.28fr 1fr;
   }
   section {
-    background: #182124;
+    background: var(--semantic-color-background-surface);
     border: 1px solid var(--line);
     border-radius: 14px;
     padding: 16px;
@@ -134,7 +133,7 @@ export const styles = `
     justify-self: center;
   }
   #grid button {
-    background: #233034;
+    background: var(--track);
     display: grid;
     place-items: center;
   }
@@ -148,7 +147,7 @@ export const styles = `
     pointer-events: none;
   }
   #grid button[aria-pressed="true"] {
-    outline: 2px solid white;
+    outline: 2px solid var(--semantic-color-text-primary);
     outline-offset: 1px;
   }
   .legend {
@@ -164,7 +163,7 @@ export const styles = `
   }
   .bar {
     height: 6px;
-    background: #293639;
+    background: var(--track);
     border-radius: 6px;
     margin-top: 6px;
   }
@@ -238,7 +237,7 @@ export const styles = `
   }
   #list tr:hover,
   #list tr:focus-within {
-    background: #203933;
+    background: var(--selected);
   }
   #list button {
     border: 0;
@@ -246,8 +245,8 @@ export const styles = `
     color: var(--accent);
     font: inherit;
   }
-#list button {background:transparent;text-align:left;white-space:normal;overflow-wrap:anywhere} #list td:first-child{padding-left:0;min-width:140px;padding-right:10px} #list button:hover{text-decoration:underline} .item span,.legend span {overflow-wrap:anywhere} #bars{max-height:380px;overflow:auto} #warnings{color:#ffd590} #project{max-width:180px}
-#bars svg{width:100%;display:block;font:11px system-ui;fill:#a0b2b5}#reading{color:var(--accent);font-variant-numeric:tabular-nums}#more{margin-top:10px}header>small{letter-spacing:2px} #grid span{grid-column:1}
+#list button {background:transparent;text-align:left;white-space:normal;overflow-wrap:anywhere} #list td:first-child{padding-left:0;min-width:140px;padding-right:10px} #list button:hover{text-decoration:underline} .item span,.legend span {overflow-wrap:anywhere} #bars{max-height:380px;overflow:auto} #warnings{color:var(--semantic-color-text-warning)} #project{max-width:180px}
+#bars svg{width:100%;display:block;font:11px system-ui;fill:var(--muted)}#reading{color:var(--accent);font-variant-numeric:tabular-nums}#more{margin-top:10px}header>small{letter-spacing:2px} #grid span{grid-column:1}
 `;
 export const layout = `
 <header>

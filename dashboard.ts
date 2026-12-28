@@ -42,7 +42,10 @@ function palette(count: number): [number, number, number][] {
   return colors;
 }
 
-const rgb = (c: readonly [number, number, number]) => `rgb(${c.join(",")})`;
+// Keep the same hue for swatches, bars and weighted day mixes. The inherited
+// Pi scheme selects the darker variant on light surfaces, even mid-hover.
+const chartColor = (c: readonly [number, number, number]) =>
+  `light-dark(rgb(${c.map((v) => Math.round(v * 0.53)).join(",")}), rgb(${c.join(",")}))`;
 const dot = (i: number) => `<i class="dot" data-dot="${i}"></i>`;
 const fmtDate = (d: Date) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -173,11 +176,11 @@ export function mount(
     const ticks = peak === 0 ? [0] : [0, 0.5, 1];
     $("bars").innerHTML = `<p>Daily average · ${LABELS[metric].toLowerCase()}</p>
     <svg viewBox="0 0 334 207" aria-label="Average usage by local hour">
-    <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#94efd1" stop-opacity=".32"/><stop offset="1" stop-color="#94efd1" stop-opacity="0"/></linearGradient></defs>
-    ${ticks.map((f) => `<path d="M44 ${y(top * f)}H320" stroke="#354549"/><text x="38" y="${y(top * f) + 4}" text-anchor="end">${escapeHtml(formatAxisValue(peak === 0 ? 0 : top * f, metric, peak))}</text>`).join("")}
+    <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".32"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map((f) => `<path d="M44 ${y(top * f)}H320" stroke="var(--line)"/><text x="38" y="${y(top * f) + 4}" text-anchor="end">${escapeHtml(formatAxisValue(peak === 0 ? 0 : top * f, metric, peak))}</text>`).join("")}
     ${[0, 4, 8, 12, 16, 20, 23].map((h) => `<text x="${x(h)}" y="196" text-anchor="middle">${hour(h).slice(0, 2)}</text>`).join("")}
-    <path d="${path} L320 174 H44Z" fill="url(#shade)"/><path d="${path}" fill="none" stroke="#94efd1" stroke-width="2"/>
-    <line id="guide" stroke="#94efd1" stroke-dasharray="3 3" y2="174"/><circle id="cursor" r="4" fill="#94efd1"/>
+    <path d="${path} L320 174 H44Z" fill="url(#shade)"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    <line id="guide" stroke="var(--accent)" stroke-dasharray="3 3" y2="174"/><circle id="cursor" r="4" fill="var(--accent)"/>
     ${values.map((v, h) => `<rect data-avg="${v}" aria-label="${escapeHtml(label(h))}" tabindex="0" x="${x(h) - 6}" y="8" width="12" height="176" fill="transparent"/>`).join("")}</svg>
     <div id="reading" aria-live="polite"></div>`;
     const show = (h: number) => {
@@ -275,7 +278,7 @@ export function mount(
           : base,
       ) as [number, number, number];
       const wIdx = dayOfWeek(d);
-      b.style.cssText = `grid-area:${wIdx + 1}/${2 + Math.floor((i + offset) / 7)};--size:${Math.sqrt(value / view.maxDayValue)};--mix:${rgb(c)}`;
+      b.style.cssText = `grid-area:${wIdx + 1}/${2 + Math.floor((i + offset) / 7)};--size:${Math.sqrt(value / view.maxDayValue)};--mix:${chartColor(c)}`;
       const unit =
         value === 1 ? SINGULAR_LABELS[metric] : LABELS[metric].toLowerCase();
       const msg = `${WEEKDAYS[wIdx]} ${fmtDate(d)} · ${formatValue(value, metric)} ${unit}`;
@@ -344,14 +347,14 @@ export function mount(
 
     root.querySelectorAll<HTMLElement>("[data-dot]").forEach((el) => {
       const idx = Number(el.dataset.dot);
-      el.style.background = rgb(colors[idx]!);
+      el.style.background = chartColor(colors[idx]!);
     });
     root.querySelectorAll<HTMLElement>("[data-percent]").forEach((el) => {
       el.style.width = `${el.dataset.percent}%`;
       const colorIdx = el.dataset.color;
       el.style.background =
         colorIdx !== undefined && colorIdx !== ""
-          ? rgb(colors[Number(colorIdx)]!)
+          ? chartColor(colors[Number(colorIdx)]!)
           : "var(--accent)";
     });
 
